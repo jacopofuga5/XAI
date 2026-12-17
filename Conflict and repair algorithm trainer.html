@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conflict and repair algorithm trainer</title>
+<meta name="claude:search" content="Interactive trainer for the Grow, Deletion, QuickXplain and FastDiag algorithms. Use the buttons to mark the part to analyse and the backend of each call, then say whether the node splits, is discarded or is kept in the result.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column of cards; exercise on top, then the node input, tree at the bottom. */
+:root{
+  --bg:#f3f5f8;--surface:#ffffff;--ink:#14202e;--muted:#5a6b7d;--line:#d6dde6;
+  --amber:#a8650b;--amber-bg:#fdf0d8;--teal:#0b6e66;--teal-bg:#d9f1ee;
+  --split:#4338ca;--split-bg:#e8e8fb;--discard:#b42318;--discard-bg:#fde7e4;--keep:#17703f;--keep-bg:#dcf3e5;
+  --accent:#4338ca;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e141b;--surface:#161f29;--ink:#e6edf3;--muted:#92a3b5;--line:#2a3643;
+  --amber:#e8b25a;--amber-bg:#3a2c12;--teal:#46cdbd;--teal-bg:#10312d;
+  --split:#9aa2ff;--split-bg:#23264d;--discard:#ff8a80;--discard-bg:#401b17;--keep:#5fd195;--keep-bg:#12331f;
+  --accent:#9aa2ff;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e141b;--surface:#161f29;--ink:#e6edf3;--muted:#92a3b5;--line:#2a3643;
+  --amber:#e8b25a;--amber-bg:#3a2c12;--teal:#46cdbd;--teal-bg:#10312d;
+  --split:#9aa2ff;--split-bg:#23264d;--discard:#ff8a80;--discard-bg:#401b17;--keep:#5fd195;--keep-bg:#12331f;
+  --accent:#9aa2ff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;line-height:1.2;margin:0;text-wrap:balance;font-weight:600}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+.lead{color:var(--muted);margin:4px 0 0;max-width:68ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] .btn.primary,:root:not([data-theme="light"]) .btn.primary{color:#0e141b}
+@media (prefers-color-scheme:light){.btn.primary{color:#fff}}
+select.btn{padding-right:8px}
+.mono{font-family:var(--mono)}
+.sets{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font:500 13px var(--mono);border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--bg)}
+.mus{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.mus .pill{border-color:var(--discard);color:var(--discard);background:var(--discard-bg)}
+.note{color:var(--muted);font-size:13px;margin-top:6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tab[aria-selected="true"]{color:#0e141b}}
+:root[data-theme="dark"] .tab[aria-selected="true"]{color:#0e141b}
+.tab small{display:block;font-weight:400;font-size:11px;opacity:.85}
+details summary{cursor:pointer;font-weight:600}
+details .rules{margin-top:8px;color:var(--muted);font-size:14px;max-width:80ch}
+details .rules code{font-family:var(--mono);font-size:13px;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+@media (max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.brush{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.brush button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px;font-weight:500}
+.brush button[aria-pressed="true"].bC{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)}
+.brush button[aria-pressed="true"].bB{background:var(--teal-bg);border-color:var(--teal);color:var(--teal)}
+.brush button[aria-pressed="true"].bN{background:var(--bg);border-color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 14px var(--mono);min-width:48px;padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--muted)}
+.chip.C{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)}
+.chip.B{background:var(--teal-bg);border-color:var(--teal);color:var(--teal)}
+.preview{margin-top:12px;display:grid;gap:4px;font:13px var(--mono)}
+.preview b{display:inline-block;min-width:150px;font-family:var(--sans);font-weight:600;color:var(--muted)}
+.verdicts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.v{border:2px solid var(--line);border-radius:10px;padding:10px 14px;font-weight:600;background:var(--surface);flex:1 1 130px;text-align:left}
+.v small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.v.split{border-color:var(--split);color:var(--split)}.v.split:hover{background:var(--split-bg)}
+.v.discard{border-color:var(--discard);color:var(--discard)}.v.discard:hover{background:var(--discard-bg)}
+.v.keep{border-color:var(--keep);color:var(--keep)}.v.keep:hover{background:var(--keep-bg)}
+.v:disabled{opacity:.4;cursor:not-allowed;background:var(--surface)}
+.fb{border-radius:10px;padding:10px 12px;border:1px solid var(--line);margin-top:12px;font-size:14px}
+.fb.ok{background:var(--keep-bg);border-color:var(--keep)}
+.fb.bad{background:var(--discard-bg);border-color:var(--discard)}
+.fb.info{background:var(--split-bg);border-color:var(--split)}
+.fb b{font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat span{display:block;font-size:12px;color:var(--muted)}
+.stat strong{font:600 22px var(--mono);font-variant-numeric:tabular-nums}
+.treebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:14px}
+.tree{position:relative}
+.tree svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.tree svg path{fill:none;stroke:var(--muted);stroke-width:1.5}
+.tree svg text{fill:var(--muted);font:600 11px var(--sans)}
+.tnode{position:absolute;width:204px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);padding:7px 9px;font:12px/1.4 var(--mono)}
+.tnode .th{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;font-family:var(--sans)}
+.tnode .no{font-weight:600;color:var(--muted)}
+.badge{font:600 11px var(--sans);border-radius:999px;padding:1px 8px}
+.tnode.v-split{border-color:var(--split)}.tnode.v-split .badge{background:var(--split-bg);color:var(--split)}
+.tnode.v-discard{border-color:var(--discard)}.tnode.v-discard .badge{background:var(--discard-bg);color:var(--discard)}
+.tnode.v-keep{border-color:var(--keep)}.tnode.v-keep .badge{background:var(--keep-bg);color:var(--keep)}
+.tnode .k{color:var(--muted);display:inline-block;min-width:16px}
+.tnode .chk.ok{color:var(--keep)}.tnode .chk.bad{color:var(--discard)}
+.tnode .ret{margin-top:3px;padding-top:3px;border-top:1px dashed var(--line);font-weight:600}
+.tnode.ph{border-style:dashed;color:var(--muted);text-align:center;font-family:var(--sans);padding:14px 9px}
+.tnode.ph.next{border-color:var(--accent);color:var(--accent);background:var(--split-bg);font-weight:600}
+.legend{font-size:12px;color:var(--muted);margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.m{font-family:var(--mono)}
+.tblwrap{overflow-x:auto}
+.res{display:grid;gap:8px}
+.res .pill{font-size:14px}
+.good{color:var(--keep)}.warn{color:var(--discard)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+</style>
+<div class="wrap">
+  <header>
+    <h1>Training on conflict and repair algorithms</h1>
+    <p class="lead">Pick an exercise, then for each call use the buttons to mark the part to analyse and the backend, and say whether the node is split, discarded or kept in the result.</p>
+  </header>
+  <section class="card" id="exercise" aria-label="Exercise"></section>
+  <div class="tabs" role="tablist" id="tabs" aria-label="Algorithm"></div>
+  <details class="card" id="rules"></details>
+  <div class="grid2">
+    <section class="card" id="painter" aria-label="Node to enter"></section>
+    <section class="card" id="progress" aria-label="Progress"></section>
+  </div>
+  <section class="card" id="viz" aria-label="Solution"></section>
+</div>
+<script>
+const Core=(()=>{
+const range=n=>Array.from({length:n},(_,i)=>i+1);
+const sortU=a=>[...new Set(a)].sort((x,y)=>x-y);
+const minus=(a,b)=>a.filter(x=>!b.includes(x));
+const F=a=>'{'+(a.length?a.map(i=>'c'+i).join(', '):'∅')+'}';
+function conflictOf(ex,S){const s=new Set(S);return ex.mus.find(m=>m.every(i=>s.has(i)))||null}
+
+function grow(ex){
+  const nodes=[];let S=[],checks=0;
+  for(const i of range(ex.n)){
+    const tested=sortU([...S,i]),cf=conflictOf(ex,tested);checks++;
+    const keep=!cf;
+    nodes.push({id:nodes.length,B:[...S],C:[i],tested,check:{set:tested,ok:keep,conflict:cf},
+      verdict:keep?'keep':'discard',
+      explain:keep?`S ∪ {c${i}} = ${F(tested)} has a solution: c${i} is added to S (the MSS).`
+                  :`S ∪ {c${i}} = ${F(tested)} has no solution (it contains ${F(cf)}): c${i} is discarded and goes into the repair (MCS).`});
+    if(keep)S=tested;
+  }
+  return{nodes,result:S,aux:minus(range(ex.n),S),checks,initialCheck:false};
+}
+function deletion(ex){
+  const nodes=[];let S=range(ex.n),checks=0;
+  for(const i of range(ex.n).reverse()){
+    const rest=minus(S,[i]),cf=conflictOf(ex,rest);checks++;
+    const drop=!!cf;
+    nodes.push({id:nodes.length,B:[...rest],C:[i],tested:rest,check:{set:rest,ok:!cf,conflict:cf},
+      verdict:drop?'discard':'keep',
+      explain:drop?`S ∖ {c${i}} = ${F(rest)} still has no solution (it contains ${F(cf)}): c${i} is not needed, so it is discarded.`
+                  :`S ∖ {c${i}} = ${F(rest)} has a solution: without c${i} the conflict disappears, so c${i} is needed and stays in the MUS.`});
+    if(drop)S=rest;
+  }
+  return{nodes,result:S,checks,initialCheck:false};
+}
+function quickxplain(ex){
+  const nodes=[];let checks=1;
+  function rec(B,C,changed,parent,slot){
+    const node={id:nodes.length,parent,slot,B:sortU(B),C:[...C],changed,children:[]};nodes.push(node);
+    node.tested=node.B;
+    const pre=changed?'':'No check (B was already verified). ';
+    if(changed){
+      const cf=conflictOf(ex,node.B);checks++;
+      node.check={set:node.B,ok:!cf,conflict:cf};
+      if(cf){node.verdict='discard';node.ret=[];node.end=node.id;
+        node.explain=`Check B = ${F(node.B)}: no solution (it contains ${F(cf)}). B alone already conflicts: nothing is needed from C. Discard, return ∅.`;
+        return node;}
+    }
+    const chk=changed?`Check B = ${F(node.B)}: has a solution. `:pre;
+    if(C.length===1){node.verdict='keep';node.ret=[...C];node.end=node.id;
+      node.explain=`${chk}C has a single constraint, c${C[0]}: it belongs to the conflict. Keep it in the result.`;return node;}
+    const k=Math.floor(C.length/2),C1=C.slice(0,k),C2=C.slice(k);
+    node.verdict='split';node.split={C1,C2};
+    node.explain=`${chk}C has ${C.length} constraints: split into C1 (the first ${k}, more important) and C2 (the other ${C.length-k}). First call: backend B ∪ C1, analyse C2. Second call: backend B ∪ D2, analyse C1.`;
+    const a=rec([...B,...C1],C2,true,node.id,0);
+    const b=rec([...B,...a.ret],C1,a.ret.length>0,node.id,1);
+    node.children=[a.id,b.id];node.ret=sortU([...b.ret,...a.ret]);node.end=nodes.length-1;
+    return node;
+  }
+  const root=rec([],range(ex.n),false,null,0);
+  return{nodes,result:root.ret,checks,initialCheck:true};
+}
+function fastdiag(ex){
+  const nodes=[];let checks=1;
+  function rec(K,C,changed,parent,slot){
+    K=sortU(K);
+    const node={id:nodes.length,parent,slot,C:[...C],B:minus(K,C),changed,children:[]};nodes.push(node);
+    node.tested=K;
+    if(changed){
+      const cf=conflictOf(ex,K);checks++;
+      node.check={set:K,ok:!cf,conflict:cf};
+      if(!cf){node.verdict='discard';node.ret=[];node.end=node.id;
+        node.explain=`Check K = B ∪ C = ${F(K)}: has a solution. Removing what was already chosen is enough: nothing is needed from C. Discard, return ∅.`;
+        return node;}
+    }
+    const chk=changed?`Check K = B ∪ C = ${F(K)}: no solution (it contains ${F(node.check.conflict)}). `:'No check (K was already verified: no solution). ';
+    if(C.length===1){node.verdict='keep';node.ret=[...C];node.end=node.id;
+      node.explain=`${chk}C has a single constraint, c${C[0]}: it must be given up, so it goes into the repair. Keep it in the result.`;return node;}
+    const k=Math.floor(C.length/2),C1=C.slice(0,k),C2=C.slice(k);
+    node.verdict='split';node.split={C1,C2};
+    node.explain=`${chk}C has ${C.length} constraints: split into C1 (the first ${k}, more important) and C2 (the other ${C.length-k}). First call: K ∖ C2, analyse C1. Second call: K ∖ D1, analyse C2.`;
+    const a=rec(minus(K,C2),C1,true,node.id,0);
+    const b=rec(minus(K,a.ret),C2,a.ret.length>0,node.id,1);
+    node.children=[a.id,b.id];node.ret=sortU([...a.ret,...b.ret]);node.end=nodes.length-1;
+    return node;
+  }
+  const root=rec(range(ex.n),range(ex.n),false,null,0);
+  return{nodes,result:root.ret,checks,initialCheck:true};
+}
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function genRandom(seed){
+  const r=rng(seed*7919+13);
+  const n=8+Math.floor(r()*5),want=2+(r()<0.5?0:1);
+  const mus=[];let guard=0;
+  while(mus.length<want&&guard++<500){
+    const size=2+Math.floor(r()*3);const s=new Set();
+    while(s.size<size)s.add(1+Math.floor(r()*n));
+    const m=sortU([...s]);
+    const bad=mus.some(o=>o.every(x=>m.includes(x))||m.every(x=>o.includes(x)));
+    if(!bad)mus.push(m);
+  }
+  return{n,mus};
+}
+const PRESETS={
+  corso:{name:'Course: c1–c10',n:10,mus:[[3,9,10],[6,8]]},
+  lezione:{name:'Lecture: c1–c8',n:8,mus:[[3,6]]},
+  sale:{name:'Operating rooms',n:5,mus:[[1,2,3],[3,4,5]]},
+  mini:{name:'Mini timetable',n:5,mus:[[1,2,3],[1,2,4],[2,3,4]],note:'c1=r4, c2=r5, c3=r1, c4=r2, c5=r3 (ranking r4 ≻ r5 ≻ r1 ≻ r2 ≻ r3)'}
+};
+function makeEx(key){
+  if(key.startsWith('rnd:')){const seed=+key.slice(4)||1;const g=genRandom(seed);return{key,name:'Random #'+seed,n:g.n,mus:g.mus}}
+  const p=PRESETS[key]||PRESETS.corso;return{key:PRESETS[key]?key:'corso',name:p.name,n:p.n,mus:p.mus,note:p.note};
+}
+function buildAll(ex){return{grow:grow(ex),deletion:deletion(ex),qx:quickxplain(ex),fd:fastdiag(ex)}}
+return{range,sortU,minus,F,conflictOf,makeEx,buildAll,PRESETS};
+})();
+
+
+</script>
+<script>
+const {range,sortU,minus,F,conflictOf,makeEx,buildAll,PRESETS}=Core;
+const ALGOS={
+  grow:{name:'Grow',sub:'MSS and repair',tree:false,
+    test:'S ∪ {ci}',rule:'<p>Start with S = ∅. For each <code>ci</code>, from the most important (c1) to the least important: if <code>S ∪ {ci}</code> has a solution, <b>keep</b> ci (S grows); otherwise <b>discard</b> ci. At the end S is the MSS and the discarded constraints form the repair (MCS).</p><p><b>How to enter it:</b> backend = current S, analyse = ci. One check per constraint.</p>'},
+  deletion:{name:'Deletion',sub:'conflict (MUS)',tree:false,
+    test:'S ∖ {ci}',rule:'<p>Start with S = all constraints. For each <code>ci</code>, from the least important (cn) to the most important: if <code>S ∖ {ci}</code> still has no solution, <b>discard</b> ci (it is not needed); otherwise <b>keep</b> ci (it stays in the conflict). At the end S is a MUS.</p><p><b>How to enter it:</b> backend = S without ci, analyse = ci. One check per constraint.</p>'},
+  qx:{name:'QuickXplain',sub:'conflict (MUS)',tree:true,
+    test:'B',rule:'<p><code>QX(B, C, changed)</code>, with C ordered from the most important.</p><p>1. If <i>changed</i> and B has no solution: <b>discard</b> (return ∅).<br>2. If C has a single constraint: <b>keep</b> (it goes into the conflict).<br>3. Otherwise <b>split</b>: C1 = first ⌊|C|/2⌋ (more important), C2 = the rest. First call <code>D2 = QX(B ∪ C1, C2, true)</code>, second call <code>D1 = QX(B ∪ D2, C1, D2 ≠ ∅)</code>. Return D1 ∪ D2.</p><p><b>How to enter it:</b> backend = B (the set that is tested), analyse = C. The initial check of the whole set counts as 1 and is not entered.</p>'},
+  fd:{name:'FastDiag',sub:'repair (MCS)',tree:true,
+    test:'K = B ∪ C',rule:'<p><code>FD(K, C, changed)</code>, with C ordered from the most important and K the set that is tested.</p><p>1. If <i>changed</i> and K has a solution: <b>discard</b> (return ∅).<br>2. If C has a single constraint: <b>keep</b> (it goes into the repair).<br>3. Otherwise <b>split</b>: C1 = first ⌊|C|/2⌋, C2 = the rest. First call <code>D1 = FD(K ∖ C2, C1, true)</code>, second call <code>D2 = FD(K ∖ D1, C2, D1 ≠ ∅)</code>. Return D1 ∪ D2.</p><p><b>How to enter it:</b> analyse = C, backend = K ∖ C (so K = backend ∪ analyse). The initial check counts as 1.</p>'}
+};
+const VLABEL={split:'Split',discard:'Discard',keep:'Keep in result'};
+let EX,TR,algo='qx',P,marks={},brush='C',fb=null,exKey='corso';
+function freshP(){return{grow:{step:0,mis:0,help:0},deletion:{step:0,mis:0,help:0},qx:{step:0,mis:0,help:0},fd:{step:0,mis:0,help:0}}}
+function load(key){exKey=key;EX=makeEx(key);TR=buildAll(EX);P=freshP();marks={};fb=null;render()}
+const $=s=>document.querySelector(s);
+const cs=a=>a.length?a.map(i=>`<span class="pill">c${i}</span>`).join(''):'<span class="pill">∅</span>';
+const num=a=>'{'+(a.length?a.join(','):'∅')+'}';
+
+function renderExercise(){
+  const opts=Object.entries(PRESETS).map(([k,p])=>`<option value="${k}"${exKey===k?' selected':''}>${p.name}</option>`).join('')
+    +`<option value="${exKey.startsWith('rnd:')?exKey:'rnd:'}"${exKey.startsWith('rnd:')?' selected':''}>${exKey.startsWith('rnd:')?EX.name:'Random'}</option>`;
+  $('#exercise').innerHTML=`<h2>Exercise</h2>
+  <div class="row"><label for="preset" class="note" style="margin:0">Exercise</label>
+  <select id="preset" class="btn">${opts}</select>
+  <button class="btn" id="newrnd">New random exercise</button></div>
+  <p class="note" style="margin-top:12px">Ranking: c1 ≻ c2 ≻ … ≻ c${EX.n} (c1 is the most important). A set has a solution if it contains no conflict.${EX.note?'<br>'+EX.note:''}</p>
+  <div class="sets" style="margin-top:6px">${range(EX.n).map(i=>`<span class="pill">c${i}</span>`).join('')}</div>
+  <div class="mus">${EX.mus.map(m=>`<span class="pill" title="Conflict (MUS)">${F(m)}</span>`).join('')}</div>
+  <div class="note">I conflitti (MUS) sono in rosso.</div>`;
+}
+function renderTabs(){
+  $('#tabs').innerHTML=Object.entries(ALGOS).map(([k,a])=>{const done=P[k].step>=TR[k].nodes.length;
+    return `<button class="tab" role="tab" data-algo="${k}" aria-selected="${k===algo}">${a.name}${done?' ✓':''}<small>${a.sub}</small></button>`}).join('');
+}
+function renderRules(){
+  const el=$('#rules');const open=el.open;
+  el.innerHTML=`<summary>Rules of ${ALGOS[algo].name}</summary><div class="rules">${ALGOS[algo].rule}</div>`;
+  el.open=open;
+}
+function cur(){return TR[algo].nodes[P[algo].step]}
+function renderPainter(){
+  const T=TR[algo],st=P[algo];const done=st.step>=T.nodes.length;
+  const A=ALGOS[algo];
+  const C=range(EX.n).filter(i=>marks[i]==='C'),B=range(EX.n).filter(i=>marks[i]==='B');
+  const tested=algo==='qx'||algo==='deletion'?B:sortU([...B,...C]);
+  const tl=algo==='qx'?'Tested set B':algo==='fd'?'Tested set K = B ∪ C':algo==='grow'?'Tested set S ∪ {ci}':'Tested set S ∖ {ci}';
+  const splitOff=!A.tree;
+  const title=done?'Exercise complete':(A.tree?`Node ${st.step+1}`:`Step ${st.step+1} of ${T.nodes.length}`);
+  $('#painter').innerHTML=`<h2>${title}</h2>`+(done?`<p>All steps are done. The result is in the panel next to this one.</p>`:`
+  <div class="brush" role="group" aria-label="Brush">
+    <button class="bC" data-brush="C" aria-pressed="${brush==='C'}">Analyse (C)</button>
+    <button class="bB" data-brush="B" aria-pressed="${brush==='B'}">Backend (B)</button>
+    <button class="bN" data-brush="N" aria-pressed="${brush==='N'}">Remove</button>
+  </div>
+  <div class="chips" id="chips">${range(EX.n).map(i=>`<button class="chip ${marks[i]||''}" data-i="${i}" aria-label="c${i}${marks[i]==='C'?', analyse':marks[i]==='B'?', backend':''}">c${i}</button>`).join('')}</div>
+  <div class="actions" style="margin-top:8px"><button class="btn" data-fill="C">All in C</button><button class="btn" data-fill="B">All in B</button><button class="btn" data-fill="N">Clear</button></div>
+  <div class="preview"><div><b>Part to analyse C</b>${F(C)}</div><div><b>Backend B</b>${F(B)}</div><div><b>${tl}</b>${F(tested)}</div></div>
+  <div class="verdicts">
+    <button class="v split" data-v="split" ${splitOff?'disabled':''}>Split<small>C is cut into two halves</small></button>
+    <button class="v discard" data-v="discard">Discard<small>${algo==='grow'?'ci does not enter S':algo==='deletion'?'ci is not needed':'nothing is needed from C'}</small></button>
+    <button class="v keep" data-v="keep">Keep in result<small>${algo==='grow'?'ci enters S':algo==='deletion'?'ci stays in the MUS':'C goes into the result'}</small></button>
+  </div>
+  <div class="actions"><button class="btn" id="hint">Hint</button><button class="btn" id="reveal">Show the node</button></div>`)
+  +renderFb();
+}
+function renderFb(){
+  if(!fb)return'';
+  if(fb.kind==='ok')return`<div class="fb ok" role="status"><b>Correct: ${VLABEL[fb.node.verdict]}.</b> ${fb.node.explain}</div>`;
+  if(fb.kind==='reveal')return`<div class="fb info" role="status"><b>Node ${fb.node.id+1}: ${VLABEL[fb.node.verdict]}.</b> C = ${F(fb.node.C)}, backend = ${F(fb.node.B)}. ${fb.node.explain}</div>`;
+  if(fb.kind==='hint')return`<div class="fb info" role="status"><b>Next call:</b> part to analyse C = ${F(fb.node.C)}, backend B = ${F(fb.node.B)}.${ALGOS[algo].tree?'':''} <button class="btn" id="apply" style="margin-left:6px">Enter them</button></div>`;
+  if(fb.kind==='empty')return`<div class="fb bad" role="alert">Mark the parts first: pick a brush and tap the constraints.</div>`;
+  if(fb.kind==='inputs'){
+    const d=(x,n)=>x.ok?'<b>correct</b>':`${x.missing?`${x.missing} missing`:''}${x.missing&&x.extra?' and ':''}${x.extra?`${x.extra} too many`:''}`;
+    return`<div class="fb bad" role="alert"><b>This is not the next call.</b> Part to analyse C: ${d(fb.cC)}. Backend B: ${d(fb.cB)}. Check the order in which the algorithm proceeds, or ask for a hint.</div>`;}
+  if(fb.kind==='verdict')return`<div class="fb bad" role="alert"><b>The sets are right, but “${VLABEL[fb.wrong]}” is not the answer.</b> Check again: ${ALGOS[algo].test} = ${F(fb.tested)} has a solution? Then reread the rules. “Show the node” reveals the answer.</div>`;
+  return'';
+}
+function renderProgress(){
+  const T=TR[algo],st=P[algo];const done=st.step>=T.nodes.length;
+  const doneNodes=T.nodes.slice(0,st.step);
+  const checks=(T.initialCheck?1:0)+doneNodes.filter(n=>algo==='grow'||algo==='deletion'||n.check).length;
+  let body='';
+  if(done){
+    const r=T.result,all=range(EX.n);
+    let line='';
+    if(algo==='grow')body=`<div class="res"><div>MSS (kept set)</div><div class="sets">${cs(r)}</div><div>Preferred repair (MCS)</div><div class="sets">${cs(T.aux)}</div></div>`;
+    else if(algo==='deletion')body=`<div class="res"><div>Preferred conflict (MUS)</div><div class="sets">${cs(r)}</div></div>`;
+    else if(algo==='qx')body=`<div class="res"><div>Preferred conflict (MUS)</div><div class="sets">${cs(r)}</div></div>`;
+    else body=`<div class="res"><div>Preferred repair (MCS)</div><div class="sets">${cs(r)}</div></div>`;
+    if(algo==='qx'||algo==='deletion'){
+      const ok=EX.mus.some(m=>m.join()===r.join());
+      line=`<p class="${ok?'good':'warn'}">${ok?'✔ It is one of the exercise’s conflicts (MUSes).':'Check again: it does not match any MUS.'}</p>`;
+    }else{
+      const rest=minus(all,algo==='grow'?T.aux:r);const ok=!conflictOf(EX,rest);
+      line=`<p class="${ok?'good':'warn'}">${ok?'✔ Without these constraints the rest has a solution.':'Check again.'}</p>`;
+    }
+    body+=line+`<div class="actions"><button class="btn primary" id="again">Start over</button><button class="btn" id="newrnd2">New random exercise</button></div>`;
+  }else{
+    body=`<p class="note">Before each node, work out the part to analyse and the backend: the algorithm always tells you which sets to check.</p><div class="actions"><button class="btn" id="all">Show the whole solution</button></div>`;
+  }
+  $('#progress').innerHTML=`<h2>Progress · ${ALGOS[algo].name}</h2>
+  <div class="stats"><div class="stat"><span>Checks${T.initialCheck?' (incl. 1st on the whole set)':''}</span><strong>${checks}${done?' / '+T.checks:''}</strong></div>
+  <div class="stat"><span>Steps done</span><strong>${st.step}${A_tree()?'':' / '+T.nodes.length}</strong></div>
+  <div class="stat"><span>Mistakes · hints</span><strong>${st.mis} · ${st.help}</strong></div></div>${body}`;
+}
+function A_tree(){return ALGOS[algo].tree}
+function renderViz(){
+  const T=TR[algo],st=P[algo];
+  if(!ALGOS[algo].tree){
+    const rows=T.nodes.slice(0,st.step).map(n=>`<tr><td class="m">${n.id+1}</td><td class="m">c${n.C[0]}</td><td class="m">${F(n.B)}</td><td class="m">${n.check.ok?'has a solution':'no solution'}</td><td><span class="badge" style="background:var(--${n.verdict==='keep'?'keep':'discard'}-bg);color:var(--${n.verdict==='keep'?'keep':'discard'})">${VLABEL[n.verdict]}</span></td></tr>`).join('');
+    $('#viz').innerHTML=`<h2>Steps done</h2><div class="tblwrap"><table><thead><tr><th>#</th><th>constraint</th><th>backend</th><th>${ALGOS[algo].test}</th><th>outcome</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="note">No steps yet.</td></tr>'}</tbody></table></div>`;
+    return;
+  }
+  const old=document.querySelector('.treebox');const sl=old?old.scrollLeft:0;
+  const nodes=T.nodes,step=st.step;
+  function build(id){const n=nodes[id],d=id<step;const it={id,done:d,kids:[]};if(d&&n.verdict==='split')it.kids=n.children.map(build);return it}
+  const root=build(0);
+  const W=204,G=20,PITCH=190;let leaf=0,maxD=0;
+  (function lay(it,d){it.d=d;maxD=Math.max(maxD,d);if(!it.kids.length){it.x=leaf*(W+G);leaf++}else{it.kids.forEach(k=>lay(k,d+1));it.x=(it.kids[0].x+it.kids[it.kids.length-1].x)/2}})(root,0);
+  const list=[];(function flat(it){list.push(it);it.kids.forEach(flat)})(root);
+  const nodeHtml=it=>{
+    const n=nodes[it.id];
+    if(!it.done)return`<div class="tnode ph ${it.id===step?'next':''}" data-id="${it.id}" style="left:${it.x}px;top:${it.d*PITCH}px">${it.id===step?'to enter':'later call'}</div>`;
+    const full=step>n.end;
+    const chk=n.check?`<div class="chk ${(algo==='qx'?n.check.ok:!n.check.ok)?'ok':'bad'}">${algo==='qx'?'B':'K'} → ${n.check.ok?'has a solution':'no solution'}</div>`:'<div class="chk" style="color:var(--muted)">no check</div>';
+    const kline=algo==='fd'?`<div><span class="k">K</span>${num(sortU([...n.B,...n.C]))}</div>`:'';
+    return`<div class="tnode v-${n.verdict}" style="left:${it.x}px;top:${it.d*PITCH}px"><div class="th"><span class="no">#${n.id+1}</span><span class="badge">${VLABEL[n.verdict]}</span></div>
+      <div><span class="k">B</span>${num(n.B)}</div><div><span class="k">C</span>${num(n.C)}</div>${kline}${chk}${full?`<div class="ret">returns ${num(n.ret)}</div>`:''}</div>`;
+  };
+  $('#viz').innerHTML=`<h2>Call tree</h2><div class="treebox"><div class="tree" id="tree" style="width:${leaf*(W+G)-G}px;height:${(maxD+1)*PITCH-30}px">${'<svg id="edges"></svg>'}${list.map(nodeHtml).join('')}</div></div>
+  <div class="legend">Numbers are constraint indices (3 = c3). ① or ② on a branch marks the first or the second call. Dashed nodes are calls still to enter.</div>`;
+  const tree=$('#tree');const svg=$('#edges');
+  const els=[...tree.querySelectorAll('.tnode')];
+  const map=new Map(list.map((it,i)=>[it,els[i]]));
+  svg.setAttribute('width',tree.style.width);svg.setAttribute('height',tree.style.height);
+  let paths='';
+  list.forEach(it=>it.kids.forEach((k,idx)=>{
+    const pe=map.get(it),ce=map.get(k);
+    const x1=it.x+W/2,y1=it.d*PITCH+pe.offsetHeight,x2=k.x+W/2,y2=k.d*PITCH,my=(y1+y2)/2;
+    paths+=`<path d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}"/><text x="${(x1+x2)/2+(idx?6:-16)}" y="${my-3}">${idx?'②':'①'}</text>`;
+  }));
+  svg.innerHTML=paths;
+  const tb=document.querySelector('.treebox');tb.scrollLeft=sl;
+}
+function render(){renderExercise();renderTabs();renderRules();renderPainter();renderProgress();renderViz();snap()}
+function snap(){try{window.claude?.hot?.snapshot(()=>({exKey,algo,P}))}catch(e){}}
+
+function cmp(user,exp){const e=new Set(exp),u=new Set(user);return{missing:exp.filter(x=>!u.has(x)).length,extra:user.filter(x=>!e.has(x)).length,get ok(){return!this.missing&&!this.extra}}}
+function onVerdict(v){
+  const T=TR[algo],st=P[algo];if(st.step>=T.nodes.length)return;
+  const node=T.nodes[st.step];
+  const C=range(EX.n).filter(i=>marks[i]==='C'),B=range(EX.n).filter(i=>marks[i]==='B');
+  if(!C.length&&!B.length){fb={kind:'empty'};render();return}
+  const cC=cmp(C,node.C),cB=cmp(B,node.B);
+  if(!cC.ok||!cB.ok){st.mis++;fb={kind:'inputs',cC,cB};render();return}
+  if(v!==node.verdict){st.mis++;fb={kind:'verdict',tested:node.tested,wrong:v};render();return}
+  fb={kind:'ok',node};st.step++;marks={};render();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.algo){algo=t.dataset.algo;marks={};fb=null;render();return}
+  if(t.dataset.brush){brush=t.dataset.brush;renderPainter();return}
+  if(t.dataset.i){const i=+t.dataset.i;if(brush==='N'||marks[i]===brush)delete marks[i];else marks[i]=brush;fb=null;renderPainter();return}
+  if(t.dataset.fill){const f=t.dataset.fill;marks={};if(f!=='N')range(EX.n).forEach(i=>marks[i]=f);fb=null;renderPainter();return}
+  if(t.dataset.v){onVerdict(t.dataset.v);return}
+  if(t.id==='hint'){const st=P[algo];st.help++;fb={kind:'hint',node:cur()};render();return}
+  if(t.id==='apply'){marks={};fb.node.C.forEach(i=>marks[i]='C');fb.node.B.forEach(i=>marks[i]='B');fb=null;renderPainter();return}
+  if(t.id==='reveal'){const st=P[algo];st.help++;const n=cur();fb={kind:'reveal',node:n};st.step++;marks={};render();return}
+  if(t.id==='all'){P[algo].help++;P[algo].step=TR[algo].nodes.length;fb=null;marks={};render();return}
+  if(t.id==='again'){P[algo]={step:0,mis:0,help:0};fb=null;marks={};render();return}
+  if(t.id==='newrnd'||t.id==='newrnd2'){load('rnd:'+(1+Math.floor(Math.random()*9000)));return}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='preset'){const v=e.target.value;if(v==='rnd:')load('rnd:'+(1+Math.floor(Math.random()*9000)));else load(v)}
+});
+function start(d){
+  d=d||{};
+  load(d.exKey||'corso');
+  if(d.algo&&ALGOS[d.algo])algo=d.algo;
+  if(d.P){for(const k of Object.keys(P))if(d.P[k]&&d.P[k].step<=TR[k].nodes.length)P[k]=d.P[k]}
+  render();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+
+</script>
+</body>
+</html>
